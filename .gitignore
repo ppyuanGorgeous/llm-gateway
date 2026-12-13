@@ -1,0 +1,30 @@
+# --- Maven build output ---
+target/
+
+# Keep the Maven wrapper so the project builds with no global Maven install.
+!.mvn/wrapper/maven-wrapper.properties
+
+# --- Compiled class files ---
+*.class
+
+# --- Logs ---
+*.log
+
+# --- IDEs / editors ---
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.project
+.classpath
+*.sublime-workspace
+
+# --- OS cruft ---
+.DS_Store
+Thumbs.db
+
+# --- JVM crash logs ---
+hs_err_pid*
+replay_pid*

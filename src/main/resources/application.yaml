@@ -1,0 +1,79 @@
+server:
+  port: 8090
+  error:
+    include-message: always
+
+spring:
+  application:
+    name: llm-gateway
+  jackson:
+    # OpenAI wire format is snake_case (prompt_tokens, max_tokens, finish_reason...).
+    property-naming-strategy: SNAKE_CASE
+    default-property-inclusion: non_null
+  mvc:
+    async:
+      request-timeout: 120s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # /actuator/prometheus is the scrape target; health/info/metrics are handy too.
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+  metrics:
+    tags:
+      application: llm-gateway
+
+gateway:
+  # ---- Routing: which provider to try first, then fall back to, plus the
+  #      per-provider retry/backoff/timeout budget. All overridable via env. ----
+  router:
+    primary: ${GATEWAY_ROUTER_PRIMARY:mock}
+    fallbacks: []                              # e.g. GATEWAY_ROUTER_FALLBACKS=openai,mock
+    max-retries: ${GATEWAY_MAX_RETRIES:2}
+    initial-backoff: ${GATEWAY_INITIAL_BACKOFF:200ms}
+    max-backoff: ${GATEWAY_MAX_BACKOFF:2s}
+    timeout: ${GATEWAY_TIMEOUT:20s}
+
+  # ---- Exact-match response cache (cuts cost + latency for repeated prompts) ----
+  cache:
+    enabled: ${GATEWAY_CACHE_ENABLED:true}
+    ttl: ${GATEWAY_CACHE_TTL:5m}
+    max-entries: ${GATEWAY_CACHE_MAX_ENTRIES:1000}
+
+  # ---- Per-API-key token bucket (burst = capacity, refills over the period) ----
+  rate-limit:
+    enabled: ${GATEWAY_RATE_LIMIT_ENABLED:true}
+    capacity: ${GATEWAY_RATE_LIMIT_CAPACITY:60}
+    refill-tokens: ${GATEWAY_RATE_LIMIT_REFILL_TOKENS:60}
+    refill-period: ${GATEWAY_RATE_LIMIT_REFILL_PERIOD:60s}
+
+  # ---- Price book: USD per 1,000,000 tokens (OpenAI convention). Unknown
+  #      models are simply not billed. Tune to match your provider contracts. ----
+  pricing:
+    mock-echo-1: { input: 0.50, output: 1.50 }
+    gpt-4o-mini: { input: 0.15, output: 0.60 }
+    gpt-4o: { input: 2.50, output: 10.00 }
+    gpt-4-turbo: { input: 10.00, output: 30.00 }
+    claude-3-5-sonnet-20241022: { input: 3.00, output: 15.00 }
+    claude-3-5-haiku-20241022: { input: 0.80, output: 4.00 }
+    llama3.1: { input: 0.0, output: 0.0 }
+
+  # ---- Upstream providers. Real providers are auto-enabled when a key is set. ----
+  providers:
+    openai:
+      base-url: ${OPENAI_BASE_URL:https://api.openai.com/v1}
+      api-key: ${OPENAI_API_KEY:}
+      model: ${OPENAI_MODEL:gpt-4o-mini}
+    anthropic:
+      base-url: ${ANTHROPIC_BASE_URL:https://api.anthropic.com/v1}
+      api-key: ${ANTHROPIC_API_KEY:}
+      version: ${ANTHROPIC_VERSION:2023-06-01}
+      model: ${ANTHROPIC_MODEL:claude-3-5-sonnet-20241022}
+      max-tokens: 1024
+    ollama:
+      base-url: ${OLLAMA_HOST:http://localhost:11434}
+      model: ${OLLAMA_MODEL:llama3.1}

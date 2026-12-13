@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Console logging with the request correlation id (from RequestIdFilter, via MDC)
+  on every line, so a single request can be grepped end-to-end. Swapping in a
+  JSON encoder (e.g. logstash-logback-encoder) for shipping to Loki/ELK is a
+  one-dependency change and does not touch application code.
+-->
+<configuration>
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [req=%X{requestId:-none}] %logger{36} - %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+
+    <logger name="com.mani.llmgateway" level="INFO"/>
+</configuration>

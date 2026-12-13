@@ -1,0 +1,47 @@
+# Optional observability stack: the gateway plus Prometheus (scraping it) and
+# Grafana (pre-provisioned with a Prometheus datasource and a dashboard), so you
+# can SEE routing/cache/cost/latency metrics live.
+#
+#   docker compose up --build
+#     gateway     -> http://localhost:8090   (playground + API)
+#     prometheus  -> http://localhost:9090
+#     grafana     -> http://localhost:3000   (login admin / admin, "LLM Gateway" dashboard)
+
+services:
+  gateway:
+    build: .
+    image: llm-gateway:latest
+    container_name: llm-gateway
+    ports:
+      - "8090:8090"
+    environment:
+      GATEWAY_ROUTER_PRIMARY: mock
+      # To route to real providers, pass keys here (or via an env file), e.g.:
+      # OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      # GATEWAY_ROUTER_PRIMARY: openai
+      # GATEWAY_ROUTER_FALLBACKS: mock
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: llm-gateway-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./deploy/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      - gateway
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: llm-gateway-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus

@@ -1,0 +1,11 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: llm-gateway
+    metrics_path: /actuator/prometheus
+    static_configs:
+      # 'gateway' is the service name on the docker-compose network.
+      # When running the gateway on the host instead, use host.docker.internal:8090.
+      - targets: ["gateway:8090"]
